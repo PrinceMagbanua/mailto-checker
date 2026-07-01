@@ -1,0 +1,999 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>mailto: & tel: Link Checker</title>
+  <style>
+    :root {
+      --bg:         #08080f;
+      --surface:    #10101c;
+      --surface2:   #181828;
+      --border:     rgba(255,255,255,0.07);
+      --text:       #e4e4f0;
+      --muted:      #7878a0;
+      --blue:       #5b8df6;
+      --blue-dim:   rgba(91,141,246,0.18);
+      --blue-glow:  rgba(91,141,246,0.25);
+      --teal:       #22c9b0;
+      --teal-dim:   rgba(34,201,176,0.18);
+      --teal-glow:  rgba(34,201,176,0.25);
+      --green:      #22c55e;
+      --green-dim:  rgba(34,197,94,0.18);
+      --green-glow: rgba(34,197,94,0.3);
+      --red:        #f05252;
+      --red-dim:    rgba(240,82,82,0.18);
+      --red-glow:   rgba(240,82,82,0.25);
+      --amber:      #f59e0b;
+    }
+
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    html { scroll-behavior: smooth; }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', system-ui, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+      overflow-x: hidden;
+    }
+
+    body::before {
+      content: '';
+      position: fixed;
+      inset: 0;
+      background:
+        radial-gradient(ellipse 60% 40% at 20% -10%, rgba(91,141,246,0.1) 0%, transparent 60%),
+        radial-gradient(ellipse 60% 40% at 80% -10%, rgba(34,201,176,0.08) 0%, transparent 60%);
+      pointer-events: none;
+      z-index: 0;
+    }
+
+    /* ─── Header ─── */
+    header {
+      position: relative;
+      z-index: 1;
+      text-align: center;
+      padding: 4rem 1.5rem 2.5rem;
+    }
+
+    @media (max-width: 480px) {
+      header { padding: 2.5rem 1.25rem 1.75rem; }
+    }
+
+    .badge {
+      display: inline-block;
+      padding: 0.3rem 0.9rem;
+      border-radius: 100px;
+      background: var(--blue-dim);
+      border: 1px solid rgba(91,141,246,0.3);
+      color: var(--blue);
+      font-size: 0.72rem;
+      font-weight: 700;
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+      margin-bottom: 1.5rem;
+    }
+
+    h1 {
+      font-size: clamp(2rem, 6vw, 4rem);
+      font-weight: 900;
+      letter-spacing: -0.04em;
+      line-height: 1.1;
+      margin-bottom: 1.25rem;
+    }
+
+    .grad-blue {
+      background: linear-gradient(130deg, #7aa8ff, #4f8ef7, #a78bfa);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      background-clip: text;
+    }
+
+    .grad-teal {
+      background: linear-gradient(130deg, #22c9b0, #38d9c4, #22c55e);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      background-clip: text;
+    }
+
+    .subtitle {
+      color: var(--muted);
+      font-size: clamp(0.95rem, 2.5vw, 1.1rem);
+      max-width: 520px;
+      margin: 0 auto;
+      line-height: 1.7;
+    }
+
+    /* ─── Main ─── */
+    main {
+      position: relative;
+      z-index: 1;
+      max-width: 960px;
+      margin: 0 auto;
+      padding: 0 1.5rem 6rem;
+    }
+
+    @media (max-width: 480px) {
+      main { padding: 0 1rem 4rem; }
+    }
+
+    /* ─── Cards ─── */
+    .cards {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 1.25rem;
+    }
+
+    @media (max-width: 600px) {
+      .cards { grid-template-columns: 1fr; }
+    }
+
+    .card {
+      --c:      var(--blue);
+      --c-dim:  var(--blue-dim);
+      --c-glow: var(--blue-glow);
+      background: var(--surface);
+      border: 1.5px solid var(--border);
+      border-radius: 1.5rem;
+      padding: 2.25rem;
+      position: relative;
+      overflow: hidden;
+      transition: border-color 0.35s, box-shadow 0.35s;
+    }
+
+    @media (max-width: 480px) {
+      .card { padding: 1.5rem; border-radius: 1.25rem; }
+    }
+
+    .card.tel { --c: var(--teal); --c-dim: var(--teal-dim); --c-glow: var(--teal-glow); }
+
+    .card::before {
+      content: '';
+      position: absolute;
+      inset: 0;
+      background: radial-gradient(ellipse 80% 60% at 10% -10%, var(--c-glow) 0%, transparent 70%);
+      pointer-events: none;
+    }
+
+    .card.state-success { border-color: var(--green); box-shadow: 0 0 40px rgba(34,197,94,0.12); }
+    .card.state-failure { border-color: var(--red);   box-shadow: 0 0 40px rgba(240,82,82,0.12); }
+    .card.state-testing { border-color: var(--c);     box-shadow: 0 0 40px var(--c-glow); }
+
+    .card-emoji {
+      font-size: 3rem;
+      line-height: 1;
+      display: block;
+      margin-bottom: 1rem;
+    }
+
+    .card-title {
+      font-size: 1.5rem;
+      font-weight: 800;
+      letter-spacing: -0.02em;
+      margin-bottom: 0.2rem;
+    }
+
+    .card-proto {
+      font-family: 'SF Mono', 'Cascadia Code', 'Fira Code', monospace;
+      font-size: 0.8rem;
+      color: var(--c);
+      margin-bottom: 1.5rem;
+    }
+
+    /* ─── Status badge ─── */
+    .status {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.5rem;
+      padding: 0.45rem 1rem;
+      border-radius: 100px;
+      font-size: 0.82rem;
+      font-weight: 600;
+      margin-bottom: 1.5rem;
+      background: rgba(255,255,255,0.05);
+      border: 1px solid var(--border);
+      color: var(--muted);
+      transition: all 0.3s;
+    }
+
+    .status.working { background: var(--green-dim); border-color: rgba(34,197,94,0.35); color: var(--green); }
+    .status.broken  { background: var(--red-dim);   border-color: rgba(240,82,82,0.35); color: var(--red); }
+    .status.testing { background: var(--blue-dim);  border-color: rgba(91,141,246,0.35); color: var(--blue); }
+    .status.waiting { background: rgba(245,158,11,0.15); border-color: rgba(245,158,11,0.35); color: var(--amber); }
+
+    .dot {
+      width: 7px; height: 7px;
+      border-radius: 50%;
+      background: currentColor;
+      flex-shrink: 0;
+    }
+
+    .dot.pulse { animation: pulse 1.3s ease-in-out infinite; }
+
+    @keyframes pulse {
+      0%, 100% { opacity: 1; transform: scale(1); }
+      50%       { opacity: 0.4; transform: scale(0.7); }
+    }
+
+    /* ─── Buttons ─── */
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 0.5rem;
+      padding: 0.8rem 1.75rem;
+      border-radius: 0.75rem;
+      font-size: 0.95rem;
+      font-weight: 700;
+      cursor: pointer;
+      border: none;
+      transition: all 0.18s;
+      white-space: nowrap;
+      line-height: 1;
+    }
+
+    .btn:hover:not(:disabled)  { transform: translateY(-2px); }
+    .btn:active:not(:disabled) { transform: translateY(0); }
+    .btn:disabled { opacity: 0.45; cursor: not-allowed; transform: none !important; }
+
+    .btn-primary {
+      background: var(--c, var(--blue));
+      color: #fff;
+      box-shadow: 0 4px 20px var(--c-glow, var(--blue-glow));
+      width: 100%;
+    }
+
+    .btn-yes   { background: var(--green); color: #fff; box-shadow: 0 4px 15px var(--green-glow); }
+    .btn-no    { background: var(--red);   color: #fff; box-shadow: 0 4px 15px var(--red-glow); }
+    .btn-ghost { background: rgba(255,255,255,0.07); color: var(--text); }
+    .btn-ghost:hover:not(:disabled) { background: rgba(255,255,255,0.12); }
+    .btn-sm    { padding: 0.55rem 1.1rem; font-size: 0.82rem; width: auto; }
+
+    /* ─── Confirmation box ─── */
+    .confirm-box {
+      margin-top: 1.25rem;
+      padding: 1.25rem;
+      background: rgba(255,255,255,0.03);
+      border: 1px solid var(--border);
+      border-radius: 1rem;
+      display: none;
+    }
+
+    .confirm-box.show { display: block; animation: fadeUp 0.25s ease; }
+
+    .confirm-box p {
+      font-size: 0.88rem;
+      color: var(--muted);
+      margin-bottom: 1rem;
+      line-height: 1.5;
+    }
+
+    .confirm-box p strong { color: var(--text); }
+
+    .confirm-btns {
+      display: flex;
+      gap: 0.6rem;
+    }
+
+    .confirm-btns .btn { flex: 1; }
+
+    @media (max-width: 380px) {
+      .confirm-btns { flex-direction: column; }
+    }
+
+    /* ─── Retest button ─── */
+    .retest-row { margin-top: 1rem; display: none; }
+    .retest-row.show { display: flex; }
+
+    /* ─── Fix Panel ─── */
+    .fix-panel {
+      margin-top: 1.5rem;
+      background: var(--surface);
+      border: 1.5px solid rgba(240,82,82,0.3);
+      border-radius: 1.5rem;
+      padding: 2rem 2.25rem;
+      display: none;
+    }
+
+    .fix-panel.show { display: block; animation: fadeUp 0.3s ease; }
+
+    @keyframes fadeUp {
+      from { opacity: 0; transform: translateY(12px); }
+      to   { opacity: 1; transform: translateY(0); }
+    }
+
+    @media (max-width: 480px) {
+      .fix-panel { padding: 1.5rem 1.25rem; border-radius: 1.25rem; }
+    }
+
+    .fix-header {
+      display: flex;
+      align-items: center;
+      gap: 0.75rem;
+      margin-bottom: 0.6rem;
+      flex-wrap: wrap;
+    }
+
+    .fix-header h2 {
+      font-size: clamp(1.1rem, 3.5vw, 1.35rem);
+      font-weight: 800;
+      letter-spacing: -0.02em;
+    }
+
+    .env-pill {
+      display: inline-flex;
+      align-items: center;
+      padding: 0.3rem 0.8rem;
+      background: rgba(255,255,255,0.06);
+      border: 1px solid var(--border);
+      border-radius: 100px;
+      font-size: 0.75rem;
+      color: var(--muted);
+      white-space: nowrap;
+    }
+
+    .fix-intro {
+      color: var(--muted);
+      font-size: 0.88rem;
+      margin-bottom: 1.25rem;
+      line-height: 1.6;
+    }
+
+    .fix-divider { height: 1px; background: var(--border); margin: 1.25rem 0; }
+
+    /* ─── Fix sections (stacked) ─── */
+    .fix-sections {
+      display: flex;
+      flex-direction: column;
+      gap: 1rem;
+    }
+
+    .fix-section {
+      background: var(--surface2);
+      border: 1px solid var(--border);
+      border-radius: 1rem;
+      padding: 1.25rem 1.35rem;
+    }
+
+    .fix-section-title {
+      font-size: 0.78rem;
+      font-weight: 800;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      color: var(--muted);
+      margin-bottom: 1rem;
+    }
+
+    /* ─── Settings URL copy block ─── */
+    .settings-url-block {
+      display: flex;
+      align-items: center;
+      gap: 0.6rem;
+      background: rgba(255,255,255,0.05);
+      border: 1px solid var(--border);
+      border-radius: 0.625rem;
+      padding: 0.6rem 0.75rem;
+      margin-bottom: 1rem;
+      flex-wrap: wrap;
+    }
+
+    .settings-url-label {
+      font-size: 0.7rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      color: var(--muted);
+      flex-shrink: 0;
+    }
+
+    .settings-url-code {
+      font-family: 'SF Mono', 'Cascadia Code', 'Fira Code', monospace;
+      font-size: 0.8rem;
+      color: var(--blue);
+      flex: 1;
+      min-width: 0;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .btn-copy {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.35rem;
+      padding: 0.35rem 0.75rem;
+      border-radius: 0.5rem;
+      font-size: 0.75rem;
+      font-weight: 700;
+      cursor: pointer;
+      border: 1px solid rgba(91,141,246,0.35);
+      background: var(--blue-dim);
+      color: var(--blue);
+      transition: all 0.18s;
+      flex-shrink: 0;
+      white-space: nowrap;
+    }
+
+    .btn-copy:hover { background: rgba(91,141,246,0.28); transform: translateY(-1px); }
+    .btn-copy.copied { background: var(--green-dim); border-color: rgba(34,197,94,0.35); color: var(--green); }
+
+    /* ─── Steps ─── */
+    .steps {
+      list-style: none;
+      counter-reset: s;
+    }
+
+    .steps li {
+      counter-increment: s;
+      display: flex;
+      gap: 0.7rem;
+      align-items: flex-start;
+      margin-bottom: 0.8rem;
+      font-size: 0.875rem;
+      line-height: 1.55;
+    }
+
+    .steps li:last-child { margin-bottom: 0; }
+
+    .steps li::before {
+      content: counter(s);
+      min-width: 22px;
+      height: 22px;
+      border-radius: 50%;
+      background: var(--blue-dim);
+      color: var(--blue);
+      font-size: 0.7rem;
+      font-weight: 800;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+      margin-top: 2px;
+    }
+
+    .steps code {
+      font-family: 'SF Mono', 'Cascadia Code', 'Fira Code', monospace;
+      background: rgba(255,255,255,0.08);
+      color: var(--blue);
+      padding: 0.1rem 0.4rem;
+      border-radius: 4px;
+      font-size: 0.78rem;
+      word-break: break-all;
+    }
+
+    .steps b { color: var(--text); }
+
+    /* ─── Success banner ─── */
+    .success-banner {
+      margin-top: 1.5rem;
+      background: var(--green-dim);
+      border: 1.5px solid rgba(34,197,94,0.3);
+      border-radius: 1.25rem;
+      padding: 1.5rem 2rem;
+      display: none;
+      align-items: center;
+      gap: 1rem;
+    }
+
+    .success-banner.show { display: flex; animation: fadeUp 0.25s ease; }
+
+    @media (max-width: 480px) {
+      .success-banner { flex-direction: column; text-align: center; padding: 1.25rem; }
+    }
+
+    .success-banner .big-check { font-size: 2.5rem; flex-shrink: 0; }
+
+    .success-banner h3 {
+      font-size: 1.05rem;
+      font-weight: 700;
+      color: var(--green);
+      margin-bottom: 0.2rem;
+    }
+
+    .success-banner p { font-size: 0.875rem; color: var(--muted); }
+
+    /* ─── Footer ─── */
+    footer {
+      position: relative;
+      z-index: 1;
+      text-align: center;
+      padding: 2rem 1.5rem;
+      color: var(--muted);
+      font-size: 0.78rem;
+      border-top: 1px solid var(--border);
+    }
+
+    footer a { color: var(--muted); }
+    footer a:hover { color: var(--text); }
+
+    /* ─── Spinner ─── */
+    .spinner {
+      display: inline-block;
+      width: 14px; height: 14px;
+      border: 2px solid rgba(255,255,255,0.25);
+      border-top-color: #fff;
+      border-radius: 50%;
+      animation: spin 0.65s linear infinite;
+      flex-shrink: 0;
+    }
+
+    @keyframes spin { to { transform: rotate(360deg); } }
+  </style>
+</head>
+<body>
+
+<header>
+  <div class="badge">Protocol Link Checker</div>
+  <h1>
+    Do your <span class="grad-blue">mailto:</span><br>
+    &amp; <span class="grad-teal">tel:</span> links work?
+  </h1>
+  <p class="subtitle">
+    Click a test button below. We'll try to open the link and ask if it worked —
+    then show you exactly how to fix it if it didn't.
+  </p>
+</header>
+
+<main>
+  <div class="cards">
+
+    <!-- ══ mailto card ══ -->
+    <div class="card" id="card-mailto">
+      <span class="card-emoji">✉️</span>
+      <div class="card-title">Email Links</div>
+      <div class="card-proto">mailto: protocol</div>
+
+      <div class="status" id="status-mailto">
+        <span class="dot"></span> Not tested yet
+      </div>
+      <br>
+
+      <button class="btn btn-primary" id="btn-mailto" onclick="runTest('mailto')">
+        Test Email Links
+      </button>
+
+      <div class="confirm-box" id="confirm-mailto">
+        <p>We tried to open your email app.<br><strong>Did it open?</strong></p>
+        <div class="confirm-btns">
+          <button class="btn btn-yes" onclick="applyResult('mailto', true)">✓ Yes!</button>
+          <button class="btn btn-no"  onclick="applyResult('mailto', false)">✗ Nothing happened</button>
+        </div>
+      </div>
+
+      <div class="retest-row" id="retest-mailto">
+        <button class="btn btn-ghost btn-sm" onclick="resetCard('mailto')">↺ Test again</button>
+      </div>
+    </div>
+
+    <!-- ══ tel card ══ -->
+    <div class="card tel" id="card-tel">
+      <span class="card-emoji">📞</span>
+      <div class="card-title">Phone Links</div>
+      <div class="card-proto">tel: protocol</div>
+
+      <div class="status" id="status-tel">
+        <span class="dot"></span> Not tested yet
+      </div>
+      <br>
+
+      <button class="btn btn-primary" id="btn-tel" onclick="runTest('tel')">
+        Test Phone Links
+      </button>
+
+      <div class="confirm-box" id="confirm-tel">
+        <p>We tried to open your dialer or calling app.<br><strong>Did it open?</strong></p>
+        <div class="confirm-btns">
+          <button class="btn btn-yes" onclick="applyResult('tel', true)">✓ Yes!</button>
+          <button class="btn btn-no"  onclick="applyResult('tel', false)">✗ Nothing happened</button>
+        </div>
+      </div>
+
+      <div class="retest-row" id="retest-tel">
+        <button class="btn btn-ghost btn-sm" onclick="resetCard('tel')">↺ Test again</button>
+      </div>
+    </div>
+
+  </div><!-- /cards -->
+
+  <!-- ══ Success banners ══ -->
+  <div class="success-banner" id="ok-mailto">
+    <span class="big-check">✅</span>
+    <div>
+      <h3>mailto: links are working</h3>
+      <p>Your email app opened successfully — no action needed.</p>
+    </div>
+  </div>
+
+  <div class="success-banner" id="ok-tel">
+    <span class="big-check">✅</span>
+    <div>
+      <h3>tel: links are working</h3>
+      <p>Your dialer or calling app opened successfully — no action needed.</p>
+    </div>
+  </div>
+
+  <!-- ══ Fix panels (populated by JS) ══ -->
+  <div class="fix-panel" id="fix-mailto">
+    <div class="fix-header">
+      <h2>⚠️ Fix Email Links (mailto:)</h2>
+      <span class="env-pill" id="env-mailto"></span>
+    </div>
+    <p class="fix-intro">Follow the steps below for your browser and system.</p>
+    <div class="fix-divider"></div>
+    <div class="fix-sections" id="fix-sections-mailto"></div>
+  </div>
+
+  <div class="fix-panel" id="fix-tel">
+    <div class="fix-header">
+      <h2>⚠️ Fix Phone Links (tel:)</h2>
+      <span class="env-pill" id="env-tel"></span>
+    </div>
+    <p class="fix-intro">Follow the steps below for your browser and system.</p>
+    <div class="fix-divider"></div>
+    <div class="fix-sections" id="fix-sections-tel"></div>
+  </div>
+
+</main>
+
+<footer>
+  No data is sent anywhere &middot; All tests run locally in your browser
+  &middot; <a href="https://github.com/PrinceMagbanua/mailto-checker" target="_blank" rel="noopener">View on GitHub</a>
+</footer>
+
+<script>
+/* ── Environment detection ── */
+const ua = navigator.userAgent;
+const IS = {
+  chrome:  /Chrome\//.test(ua) && !/Edg\//.test(ua) && !/OPR\//.test(ua),
+  edge:    /Edg\//.test(ua),
+  firefox: /Firefox\//.test(ua),
+  safari:  /Safari\//.test(ua) && !/Chrome\//.test(ua),
+  windows: /Windows/.test(ua),
+  mac:     /Macintosh|Mac OS X/.test(ua) && !/iPhone|iPad/.test(ua),
+  ios:     /iPhone|iPad/.test(ua),
+  android: /Android/.test(ua),
+};
+IS.chromium = IS.chrome || IS.edge;
+IS.mobile   = IS.ios || IS.android;
+IS.desktop  = !IS.mobile;
+
+function browserLabel() {
+  if (IS.chromium) return 'Chrome';
+  if (IS.firefox)  return 'Firefox';
+  if (IS.safari)   return 'Safari';
+  return 'Browser';
+}
+
+function osLabel() {
+  if (IS.windows) return 'Windows';
+  if (IS.mac)     return 'macOS';
+  if (IS.ios)     return 'iOS';
+  if (IS.android) return 'Android';
+  return 'your OS';
+}
+
+/* ── Render helpers ── */
+function urlBlock(url) {
+  return `
+    <div class="settings-url-block">
+      <span class="settings-url-label">Settings URL</span>
+      <span class="settings-url-code">${url}</span>
+      <button class="btn-copy" onclick="copyUrl(this,'${url}')">Copy</button>
+    </div>`;
+}
+
+function section(title, content) {
+  return `
+    <div class="fix-section">
+      <div class="fix-section-title">${title}</div>
+      ${content}
+    </div>`;
+}
+
+function steps(items) {
+  return `<ul class="steps">${items.map(s => `<li>${s}</li>`).join('')}</ul>`;
+}
+
+/* ── Fix content per protocol ── */
+function buildFixSections(proto) {
+  const sections = [];
+
+  if (proto === 'mailto') {
+
+    /* ── Chromium (Chrome + Edge) ── */
+    if (IS.chromium) {
+      const settingsUrl = IS.edge
+        ? 'edge://settings/content/handlers'
+        : 'chrome://settings/handlers';
+
+      sections.push(section(
+        '🌐 Step 1 — Chrome browser settings',
+        urlBlock(settingsUrl) +
+        steps([
+          'Copy the URL above, paste it into your address bar, and press <b>Enter</b>.',
+          'Toggle <b>"Allow sites to ask to become default handlers"</b> on.',
+          'Then visit <b>Gmail</b> (<code>mail.google.com</code>) or <b>Outlook</b> (<code>outlook.live.com</code>) — it will offer to handle mailto: links. Click <b>Allow</b>.',
+          'Come back here and click <b>Test again</b>.',
+        ])
+      ));
+    }
+
+    /* ── Firefox ── */
+    else if (IS.firefox) {
+      sections.push(section(
+        '🌐 Step 1 — Firefox settings',
+        steps([
+          'Click the <b>☰ menu</b> → <b>Settings</b>.',
+          'Scroll to <b>Files and Applications → Applications</b>.',
+          'Find the <b>mailto</b> row, click the dropdown, and choose your email app (or pick <b>Use Gmail</b>).',
+        ])
+      ));
+    }
+
+    /* ── Safari (macOS) ── */
+    else if (IS.safari && IS.mac) {
+      sections.push(section(
+        '🌐 Step 1 — Mail app default',
+        steps([
+          'Open the <b>Mail</b> app.',
+          'Go to <b>Mail → Settings → General</b>.',
+          'Change <b>"Default email reader"</b> to your preferred app.',
+          'Restart Safari, then test again.',
+        ])
+      ));
+    }
+
+    /* ── OS-level step ── */
+    if (IS.windows) {
+      sections.push(section(
+        '🖥️ Step 2 — Windows default app',
+        steps([
+          'Press <code>Win + I</code> → <b>Apps → Default apps</b>.',
+          'Scroll down to <b>"Choose defaults by protocol"</b> and click it.',
+          'Find <b>MAILTO</b> and select your preferred email app.',
+          'Restart your browser, then test again.',
+        ])
+      ));
+    } else if (IS.mac) {
+      sections.push(section(
+        '🖥️ Step 2 — macOS default app',
+        steps([
+          'Open <b>Mail → Settings → General</b>.',
+          'Set <b>"Default email reader"</b> to your preferred app (Outlook, Spark, etc.).',
+          'Restart your browser, then test again.',
+        ])
+      ));
+    } else if (IS.ios) {
+      sections.push(section(
+        '📱 iOS — Set default mail app',
+        steps([
+          'Open <b>Settings</b> on your device.',
+          'Scroll down and tap your mail app (Gmail, Outlook, etc.).',
+          'Tap <b>"Default Mail App"</b> and select your preferred app.',
+          'Reload this page in Safari and test again.',
+        ])
+      ));
+    } else if (IS.android) {
+      sections.push(section(
+        '📱 Android — Set default email app',
+        steps([
+          'Open <b>Settings → Apps → Default apps</b>.',
+          'Tap <b>"Email app"</b> and select your preferred app.',
+          'Return to the browser and test again.',
+        ])
+      ));
+    }
+
+  } else { /* tel: */
+
+    if (IS.mobile) {
+
+      if (IS.ios) {
+        sections.push(section(
+          '📱 iOS — tel: links',
+          steps([
+            'tel: links should open the <b>Phone</b> app automatically on iOS.',
+            'Check <b>Settings → Screen Time → Content & Privacy Restrictions</b> — make sure calls are not restricted.',
+            'If using a third-party browser, try the link in <b>Safari</b> instead.',
+            'Restart your device and test again.',
+          ])
+        ));
+      } else {
+        sections.push(section(
+          '📱 Android — Default phone app',
+          steps([
+            'Open <b>Settings → Apps → Default apps → Phone app</b>.',
+            'Choose your preferred dialer.',
+            'If using a third-party browser, try the link in <b>Chrome</b> for best results.',
+            'Restart the browser and test again.',
+          ])
+        ));
+      }
+
+    } else { /* desktop */
+
+      if (IS.chromium) {
+        const settingsUrl = IS.edge
+          ? 'edge://settings/content/handlers'
+          : 'chrome://settings/handlers';
+
+        sections.push(section(
+          '🌐 Step 1 — Chrome browser settings',
+          urlBlock(settingsUrl) +
+          steps([
+            'Copy the URL above, paste it into your address bar, and press <b>Enter</b>.',
+            'Toggle <b>"Allow sites to ask to become default handlers"</b> on.',
+            'Visit <b>Google Voice</b> (<code>voice.google.com</code>) or <b>Zoom</b> — they can register as a tel: handler.',
+          ])
+        ));
+      } else if (IS.firefox) {
+        sections.push(section(
+          '🌐 Step 1 — Firefox settings',
+          steps([
+            'Click <b>☰ → Settings → Files and Applications → Applications</b>.',
+            'Find <b>tel</b> in the list and set it to your preferred calling app.',
+            'If "tel" is missing, install a calling app first (see below), then come back.',
+          ])
+        ));
+      } else if (IS.safari && IS.mac) {
+        sections.push(section(
+          '🌐 Safari — FaceTime handles tel:',
+          steps([
+            'On macOS, Safari routes tel: links to <b>FaceTime</b> automatically.',
+            'Open <b>FaceTime</b> and sign in with your Apple ID.',
+            'If you prefer Skype or Zoom, see the system step below.',
+          ])
+        ));
+      }
+
+      if (IS.windows) {
+        sections.push(section(
+          '🖥️ Step 2 — Windows calling app',
+          steps([
+            'Install <b>Skype</b>, <b>Microsoft Teams</b>, or <b>Zoom</b> — they register as the tel: handler on Windows automatically after you sign in.',
+            'To set it manually: press <code>Win + I</code> → <b>Apps → Default apps → Choose defaults by protocol → TEL</b>.',
+            'Select your calling app, restart your browser, and test again.',
+          ])
+        ));
+      } else if (IS.mac) {
+        sections.push(section(
+          '🖥️ Step 2 — macOS calling app',
+          steps([
+            'Open <b>System Settings → FaceTime</b> and sign in — FaceTime is the default tel: handler on macOS.',
+            'To use Zoom instead: <b>Zoom → Settings → General → "Set Zoom as default for meetings"</b>.',
+            'Restart your browser and test again.',
+          ])
+        ));
+      }
+    }
+  }
+
+  /* fallback */
+  if (sections.length === 0) {
+    sections.push(section(
+      '⚙️ General fix',
+      steps([
+        'Check your browser settings for protocol handler permissions.',
+        `Make sure a default app is set for ${proto === 'mailto' ? 'email' : 'phone calls'} in your OS settings.`,
+        'Try a different browser to rule out a browser-specific issue.',
+      ])
+    ));
+  }
+
+  return sections.join('');
+}
+
+/* ── Copy URL to clipboard ── */
+function copyUrl(btn, url) {
+  navigator.clipboard.writeText(url).then(() => {
+    btn.textContent = '✓ Copied!';
+    btn.classList.add('copied');
+    setTimeout(() => {
+      btn.textContent = 'Copy';
+      btn.classList.remove('copied');
+    }, 2000);
+  }).catch(() => {
+    /* Clipboard API not available — select the text instead */
+    const codeEl = btn.previousElementSibling;
+    const range = document.createRange();
+    range.selectNode(codeEl);
+    window.getSelection().removeAllRanges();
+    window.getSelection().addRange(range);
+    btn.textContent = 'Selected!';
+    setTimeout(() => { btn.textContent = 'Copy'; }, 2000);
+  });
+}
+
+/* ── Test logic ── */
+function runTest(proto) {
+  const btn     = document.getElementById(`btn-${proto}`);
+  const card    = document.getElementById(`card-${proto}`);
+  const status  = document.getElementById(`status-${proto}`);
+  const confirm = document.getElementById(`confirm-${proto}`);
+
+  btn.disabled = true;
+  btn.innerHTML = '<span class="spinner"></span> Opening…';
+  card.className = `card${proto === 'tel' ? ' tel' : ''} state-testing`;
+  status.className = 'status testing';
+  status.innerHTML = '<span class="dot pulse"></span> Launching…';
+
+  const onBlur = () => {};
+  window.addEventListener('blur', onBlur, { once: true });
+
+  const a = document.createElement('a');
+  a.href = proto === 'mailto'
+    ? 'mailto:test@example.com?subject=Testing%20mailto%3A%20link'
+    : 'tel:+61400000000';
+  document.body.appendChild(a);
+  a.click();
+  document.body.removeChild(a);
+
+  setTimeout(() => {
+    window.removeEventListener('blur', onBlur);
+    btn.innerHTML = proto === 'mailto' ? 'Test Email Links' : 'Test Phone Links';
+    status.className = 'status waiting';
+    status.innerHTML = '<span class="dot pulse"></span> Did it open?';
+    confirm.classList.add('show');
+    confirm.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+  }, 1500);
+}
+
+/* ── Result handler ── */
+function applyResult(proto, worked) {
+  const btn      = document.getElementById(`btn-${proto}`);
+  const card     = document.getElementById(`card-${proto}`);
+  const status   = document.getElementById(`status-${proto}`);
+  const confirm  = document.getElementById(`confirm-${proto}`);
+  const retest   = document.getElementById(`retest-${proto}`);
+  const fix      = document.getElementById(`fix-${proto}`);
+  const okBanner = document.getElementById(`ok-${proto}`);
+
+  confirm.classList.remove('show');
+  btn.disabled = false;
+  retest.classList.add('show');
+
+  if (worked) {
+    card.className = `card${proto === 'tel' ? ' tel' : ''} state-success`;
+    status.className = 'status working';
+    status.innerHTML = '<span class="dot"></span> Working ✓';
+    fix.classList.remove('show');
+    okBanner.classList.add('show');
+    okBanner.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+  } else {
+    card.className = `card${proto === 'tel' ? ' tel' : ''} state-failure`;
+    status.className = 'status broken';
+    status.innerHTML = '<span class="dot"></span> Not working ✗';
+    okBanner.classList.remove('show');
+
+    document.getElementById(`env-${proto}`).textContent =
+      `🔍 ${browserLabel()} on ${osLabel()}`;
+    document.getElementById(`fix-sections-${proto}`).innerHTML =
+      buildFixSections(proto);
+
+    fix.classList.add('show');
+    fix.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }
+}
+
+/* ── Reset ── */
+function resetCard(proto) {
+  const card   = document.getElementById(`card-${proto}`);
+  const status = document.getElementById(`status-${proto}`);
+  const btn    = document.getElementById(`btn-${proto}`);
+  const retest = document.getElementById(`retest-${proto}`);
+  const fix    = document.getElementById(`fix-${proto}`);
+  const ok     = document.getElementById(`ok-${proto}`);
+
+  card.className = `card${proto === 'tel' ? ' tel' : ''}`;
+  status.className = 'status';
+  status.innerHTML = '<span class="dot"></span> Not tested yet';
+  btn.disabled = false;
+  btn.innerHTML = proto === 'mailto' ? 'Test Email Links' : 'Test Phone Links';
+  retest.classList.remove('show');
+  fix.classList.remove('show');
+  ok.classList.remove('show');
+}
+</script>
+</body>
+</html>
